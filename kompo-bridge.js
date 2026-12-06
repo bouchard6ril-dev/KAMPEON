@@ -54,7 +54,8 @@
       const goals = count(player.player_id, 'goal'); const assists = count(player.player_id, 'assist');
       return '<article class="kp-player" data-player="'+esc(player.player_id)+'"><img src="'+esc(player.photo_off)+'" alt=""><div><strong>'+esc(player.first_name)+' '+esc(player.last_name)+'</strong><small>N° '+esc(player.shirt_number || '—')+' · '+esc(player.position_code || '—')+'</small></div><div class="kp-counter"><span>Buts</span><button data-change="goal:-1">−</button><b data-count="goal">'+goals+'</b><button data-change="goal:1">+</button></div><div class="kp-counter"><span>Passes</span><button data-change="assist:-1">−</button><b data-count="assist">'+assists+'</b><button data-change="assist:1">+</button></div></article>';
     }).join('');
-    content.innerHTML = '<p class="kp-kicker">'+esc(meta.competition_type.toUpperCase())+'</p><h2>'+esc(meta.match_label)+'</h2><p class="kp-intro">Composition reçue de KOMPO. Les buts et les passes ne peuvent être attribués qu’aux joueurs sélectionnés.</p>'+cards+'<div class="kp-actions"><button class="btn" id="kpSaveEvents">Enregistrer les actions</button><button class="btn light" id="kpStats">Voir les classements</button></div>';
+    const statisticsAction = meta.competition_type === 'friendly' ? '' : '<button class="btn light" id="kpStats">Voir les classements</button>';
+    content.innerHTML = '<p class="kp-kicker">'+esc(meta.competition_type.toUpperCase())+'</p><h2>'+esc(meta.match_label)+'</h2><p class="kp-intro">Composition reçue de KOMPO. Les buts et les passes ne peuvent être attribués qu’aux joueurs sélectionnés.</p>'+cards+'<div class="kp-actions"><button class="btn" id="kpSaveEvents">Enregistrer les actions</button>'+statisticsAction+'</div>';
     const update = (card, type, delta) => { const target = card.querySelector('[data-count="'+type+'"]'); target.textContent = Math.max(0, Number(target.textContent) + delta); };
     content.querySelectorAll('[data-change]').forEach(button => button.onclick = () => { const [type, delta] = button.dataset.change.split(':'); update(button.closest('.kp-player'), type, Number(delta)); });
     content.querySelector('#kpSaveEvents').onclick = async () => {
@@ -66,7 +67,8 @@
       try { const result = await api('replace_events', { match_key:meta.match_key, events:next }); say(result.saved+' action(s) enregistrée(s)'); }
       catch (error) { say(error.message); }
     };
-    content.querySelector('#kpStats').onclick = () => openStats(meta.competition_key, meta.match_label);
+    const statisticsButton = content.querySelector('#kpStats');
+    if (statisticsButton) statisticsButton.onclick = () => openStats(meta.competition_key, meta.match_label);
     root.classList.add('open');
   }
   async function openMatch(meta) {
@@ -104,7 +106,7 @@
       node.querySelector('.matchhead')?.append(button);
     });
     const nav = document.querySelector('.world-switch');
-    if (nav && !nav.querySelector('.kp-stats-open')) {
+    if (comp.type !== 'friendly' && nav && !nav.querySelector('.kp-stats-open')) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'kp-stats-open'; button.textContent = 'Stats';
       button.onclick = () => openStats(comp.key, comp.label); nav.append(button);
     }
