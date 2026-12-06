@@ -1,19 +1,101 @@
+/* KAMPEON — synchronisation par code d'accès, sans compte e-mail.
+   Le code n'ouvre aucun accès aux données Coach : il sert uniquement à la
+   fonction Edge kampeon-sync, isolée sur les tables kp_. */
 (() => {
-  const BASE='https://woisfzwaedtowfgehqqf.supabase.co', KEY='sb_publishable_IMHO_Q-Schr6jnAVKzQ-tg_J6j2F218';
-  const KEYS=['u13-championship-v3','kampeon-d2-v1','kampeon-tournaments-v1'], SESSION='kampeon-auth-v1';
-  const rawSet=Storage.prototype.setItem; let ready=false,applying=false,timer=0;
-  const state=()=>Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]));
-  const session=()=>{try{return JSON.parse(localStorage.getItem(SESSION)||'null')}catch{return null}};
-  const store=x=>localStorage.setItem(SESSION,JSON.stringify(x));
-  function captureHash(){const p=new URLSearchParams(location.hash.slice(1));if(p.get('access_token')){store({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:p.get('expires_at')});history.replaceState({},'',location.pathname+location.search)}}
-  async function api(path,options={},token=session()?.access_token){const headers={apikey:KEY,'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const r=await fetch(BASE+'/'+path,{...options,headers});let body=null;try{body=await r.json()}catch{}if(!r.ok)throw new Error(body?.msg||body?.message||('Erreur '+r.status));return body}
-  async function user(){const s=session();if(!s?.access_token)return null;try{return await api('auth/v1/user',{},s.access_token)}catch(e){if(/401|JWT|token/i.test(e.message))localStorage.removeItem(SESSION);throw e}}
-  function say(m){const t=document.querySelector('#toast');if(t){t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}else alert(m)}
-  async function render(){const s=document.querySelector('#syncStatus'),l=document.querySelector('#syncLogin'),a=document.querySelector('#syncAccount');let u=null;try{u=await user()}catch{}if(u){s.textContent='Connecté : '+(u.email||'compte KAMPEON')+'. Les modifications sont synchronisées automatiquement.';l.hidden=true;a.hidden=false}else{s.textContent='Les données restent sur cet appareil tant que tu ne te connectes pas.';l.hidden=false;a.hidden=true}}
-  async function push(){if(!ready||applying)return;let u;try{u=await user()}catch(e){return}if(!u)return;try{await api('rest/v1/kp_app_state?on_conflict=owner_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({owner_id:u.id,schema_version:1,state:state()})});}catch(e){console.warn('KAMPEON sync:',e.message)}}
-  function schedule(){clearTimeout(timer);timer=setTimeout(push,600)}
-  async function pull(){let u;try{u=await user()}catch(e){ready=false;return render()}if(!u){ready=false;return render()}try{const rows=await api('rest/v1/kp_app_state?select=state&owner_id=eq.'+encodeURIComponent(u.id));const row=rows?.[0];if(!row){ready=true;await push();return render()}applying=true;let changed=false;KEYS.forEach(k=>{if(row.state?.[k]!=null&&localStorage.getItem(k)!==row.state[k]){rawSet.call(localStorage,k,row.state[k]);changed=true}});applying=false;ready=true;await render();if(changed)location.reload()}catch(e){ready=false;say('Synchronisation impossible : '+e.message);await render()}}
-  function mount(){const d=document.createElement('div');d.id='syncdrawer';d.className='drawer';d.innerHTML='<div class="panel"><button class="close" id="syncClose">×</button><h2>Synchronisation KAMPEON</h2><p class="meta" id="syncStatus"></p><div id="syncLogin"><div class="field"><label>Adresse e-mail</label><input id="syncEmail" type="email" placeholder="ton.adresse@email.fr"></div><div class="actions"><button class="btn" id="sendLink">Recevoir le lien de connexion</button></div></div><div id="syncAccount" hidden><div class="actions"><button class="btn light" id="pullSync">Actualiser depuis le nuage</button><button class="btn light" id="logout">Se déconnecter</button></div></div></div>';document.body.append(d);let trigger=document.querySelector('#sync');if(!trigger){trigger=document.createElement('button');trigger.id='sync';trigger.className='btn light';trigger.textContent='Synchroniser';document.querySelector('.bar')?.append(trigger)}if(!trigger)return;trigger.onclick=()=>{d.classList.add('open');render()};d.querySelector('#syncClose').onclick=()=>d.classList.remove('open');d.querySelector('#sendLink').onclick=async()=>{const email=d.querySelector('#syncEmail').value.trim();if(!email)return say('Indique ton adresse e-mail.');try{await api('auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:true,options:{emailRedirectTo:location.href.split('#')[0]}}),headers:{Authorization:''}},null);say('Lien de connexion envoyé.')}catch(e){say('Connexion impossible : '+e.message)}};d.querySelector('#pullSync').onclick=pull;d.querySelector('#logout').onclick=async()=>{localStorage.removeItem(SESSION);ready=false;render()}}
-  Storage.prototype.setItem=function(k,v){const r=rawSet.apply(this,arguments);if(!applying&&KEYS.includes(k))schedule();return r};
-  captureHash();if(document.readyState==='loading')addEventListener('DOMContentLoaded',()=>{mount();pull()});else{mount();pull()}
+  const ENDPOINT = 'https://woisfzwaedtowfgehqqf.supabase.co/functions/v1/kampeon-sync';
+  const PIN_KEY = 'kampeon-sync-pin-v1';
+  const KEYS = ['u13-championship-v3', 'kampeon-d2-v1', 'kampeon-tournaments-v1'];
+  const originalSet = Storage.prototype.setItem;
+  let ready = false, hydrating = false, timer = 0;
+
+  const say = message => window.toast ? window.toast(message) : window.alert(message);
+  const pin = () => localStorage.getItem(PIN_KEY) || '';
+  const snapshot = () => Object.fromEntries(KEYS.map(key => [key, localStorage.getItem(key)]));
+
+  async function request(method, body) {
+    const currentPin = pin();
+    if (!currentPin) throw new Error('code requis');
+    const response = await fetch(ENDPOINT, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-kampeon-pin': currentPin },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'synchronisation indisponible');
+    return data;
+  }
+
+  function panel() {
+    const root = document.createElement('div');
+    root.className = 'drawer'; root.id = 'syncdrawer';
+    root.innerHTML = `<div class="panel"><button class="close" id="syncClose">×</button><h2>Synchronisation KAMPEON</h2><p class="meta" id="syncStatus">Chargement du statut…</p><div id="syncLogin"><div class="field"><label>Code d’accès KAMPEON</label><input id="syncPin" type="password" autocomplete="current-password" placeholder="Ton code secret"></div><p class="notice">Ce code active la synchronisation entre tes appareils. Il n’ouvre aucun accès aux données Coach.</p><div class="actions"><button class="btn" id="activateSync">Activer la synchronisation</button><button class="btn light" id="syncCancel">Annuler</button></div></div><div id="syncAccount" hidden><div class="actions"><button class="btn light" id="pullSync">Actualiser depuis le nuage</button><button class="btn light" id="logout">Désactiver sur cet appareil</button></div></div></div>`;
+    document.body.append(root);
+    const close = () => root.classList.remove('open');
+    document.querySelector('#sync').onclick = () => { root.classList.add('open'); renderStatus(); };
+    root.querySelector('#syncClose').onclick = close;
+    root.querySelector('#syncCancel').onclick = close;
+    root.querySelector('#activateSync').onclick = activate;
+    root.querySelector('#pullSync').onclick = pull;
+    root.querySelector('#logout').onclick = () => { localStorage.removeItem(PIN_KEY); ready = false; renderStatus(); say('Synchronisation désactivée sur cet appareil'); };
+  }
+
+  function renderStatus() {
+    const status = document.querySelector('#syncStatus');
+    const login = document.querySelector('#syncLogin');
+    const account = document.querySelector('#syncAccount');
+    if (pin()) {
+      status.textContent = 'Synchronisation activée. Les modifications sont envoyées automatiquement.';
+      login.hidden = true; account.hidden = false;
+    } else {
+      status.textContent = 'Les données restent sur cet appareil tant que le code n’est pas activé.';
+      login.hidden = false; account.hidden = true;
+    }
+  }
+
+  async function activate() {
+    const value = document.querySelector('#syncPin').value.trim().toUpperCase();
+    if (!value) return say('Indique le code d’accès KAMPEON.');
+    originalSet.call(localStorage, PIN_KEY, value);
+    try {
+      await pull();
+      say('Synchronisation activée sur cet appareil.');
+    } catch (error) {
+      localStorage.removeItem(PIN_KEY);
+      ready = false; renderStatus();
+      say(`Connexion impossible : ${error.message}`);
+    }
+  }
+
+  async function pull() {
+    if (!pin()) { renderStatus(); return; }
+    const data = await request('GET');
+    if (!data.state) { ready = true; await push(); renderStatus(); return; }
+    hydrating = true;
+    let changed = false;
+    KEYS.forEach(key => {
+      const remote = data.state.state?.[key];
+      if (remote !== null && remote !== undefined && localStorage.getItem(key) !== remote) {
+        originalSet.call(localStorage, key, remote); changed = true;
+      }
+    });
+    hydrating = false; ready = true; renderStatus();
+    if (changed) window.location.reload();
+  }
+
+  async function push() {
+    if (!ready || hydrating || !pin()) return;
+    try { await request('POST', { schema_version: 1, state: snapshot() }); }
+    catch (error) { console.warn('KAMPEON sync:', error.message); }
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(push, 650); }
+  Storage.prototype.setItem = function(key, value) {
+    const result = originalSet.apply(this, arguments);
+    if (!hydrating && KEYS.includes(key)) schedule();
+    return result;
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    panel();
+    if (pin()) pull().catch(error => { ready = false; console.warn('KAMPEON sync:', error.message); });
+    else renderStatus();
+  });
 })();
