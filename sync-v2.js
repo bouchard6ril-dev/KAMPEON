@@ -101,6 +101,9 @@
   };
   document.addEventListener('DOMContentLoaded', () => {
     panel();
+    const bridge = document.createElement('script');
+    bridge.src = 'kompo-bridge.js';
+    document.head.append(bridge);
     if (pin()) pull().catch(error => { ready = false; console.warn('KAMPEON sync:', error.message); });
     else renderStatus();
   });
