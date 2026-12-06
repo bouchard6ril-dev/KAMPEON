@@ -34,3 +34,14 @@ KAMPEON utilise désormais un code d'accès local à chaque appareil. Le code es
 - `kampeon-sync` : seul point d'accès aux deux tables ; origines autorisées limitées à GitHub Pages et RawGitHack.
 - Les tables Coach U13 et les données de KOMPO ne sont pas interrogées par cette fonction.
 
+
+
+## Parcours D2 et tournois - 6 décembre 2026
+
+La branche de travail adopte un parcours volontairement guidé.
+
+- La Phase 1 reste une archive indépendante ; la D2 démarre à zéro.
+- L’installation D2 demande d’abord la liste des équipes. Les affiches précises restent facultatives.
+- Sans affiches, KAMPEON génère un calendrier provisoire par rotation, à vérifier avant utilisation.
+- Les cinq fenêtres proposées sont issues du calendrier jeunes 2026-2027 : 31 janvier, 7 février, 7 mars, 14 mars et 21 mars 2027. Source : fichier Google Drive `16yS_Ahpc0KHTaVDYKhmXX3F0W_EP95pS`.
+- Les tournois commencent par trois scénarios : poules + phase finale, poules + repêchage, ou triangulaire. Le réglage détaillé des phases est optionnel.
