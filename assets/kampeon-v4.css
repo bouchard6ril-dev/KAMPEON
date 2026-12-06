@@ -18,3 +18,5 @@ body[data-world]:not([data-world="home"]) .world-switch button{width:100%!import
 
 /* La grille gère seule les écarts : aucune marge ne doit rétrécir une tuile. */
 body[data-world]:not([data-world="home"]) .world-switch button+button{margin-left:0!important}
+/* « tour » est aussi une classe de carte : annule sa marge verticale dans la barre. */
+body[data-world]:not([data-world="home"]) .world-switch .tour{margin-top:0!important;align-self:stretch!important}
