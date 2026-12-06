@@ -87,8 +87,8 @@ function homeKampeon(){document.body.dataset.world='home';$('#title').textConten
 options=function(){$('#context').innerHTML=[['home','Accueil'],['p2',P2.name],['p1',P1.name],['amicaux','Amicaux'],['season','Bilan saison'],...tours().map(t=>[t.id,'Tournoi — '+t.name])].map(([id,n])=>`<option value="${id}" ${id===active?'selected':''}>${esc(n)}</option>`).join('')}
 render=function(){if(active==='home'){options();homeKampeon();return}renderKampeon()}
 phase=function(p){$('#title').textContent='CHAMPIONNAT U13';phaseKampeon(p)}
-tournament=function(t){$('#title').textContent='KAMPEON';tournamentKampeon(t)}
-friendlies=function(){$('#title').textContent='KAMPEON';friendliesKampeon()}
+tournament=function(t){$('#title').textContent='TOURNOIS';tournamentKampeon(t)}
+friendlies=function(){$('#title').textContent='AMICAUX';friendliesKampeon()}
 season=function(){$('#title').textContent='KAMPEON';seasonKampeon()}
 active='home';render();
 </script>
