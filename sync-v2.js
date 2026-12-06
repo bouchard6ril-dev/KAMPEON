@@ -31,7 +31,13 @@
     root.innerHTML = `<div class="panel"><button class="close" id="syncClose">×</button><h2>Synchronisation KAMPEON</h2><p class="meta" id="syncStatus">Chargement du statut…</p><div id="syncLogin"><div class="field"><label>Code d’accès KAMPEON</label><input id="syncPin" type="password" autocomplete="current-password" placeholder="Ton code secret"></div><p class="notice">Ce code active la synchronisation entre tes appareils. Il n’ouvre aucun accès aux données Coach.</p><div class="actions"><button class="btn" id="activateSync">Activer la synchronisation</button><button class="btn light" id="syncCancel">Annuler</button></div></div><div id="syncAccount" hidden><div class="actions"><button class="btn light" id="pullSync">Actualiser depuis le nuage</button><button class="btn light" id="logout">Désactiver sur cet appareil</button></div></div></div>`;
     document.body.append(root);
     const close = () => root.classList.remove('open');
-    document.querySelector('#sync').onclick = () => { root.classList.add('open'); renderStatus(); };
+    let trigger = document.querySelector('#sync');
+    if (!trigger) {
+      trigger = document.createElement('button');
+      trigger.id = 'sync'; trigger.className = 'btn light'; trigger.textContent = 'Synchroniser';
+      document.querySelector('.bar')?.append(trigger);
+    }
+    trigger.onclick = () => { root.classList.add('open'); renderStatus(); };
     root.querySelector('#syncClose').onclick = close;
     root.querySelector('#syncCancel').onclick = close;
     root.querySelector('#activateSync').onclick = activate;
