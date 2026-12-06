@@ -8,10 +8,10 @@ KAMPEON est une application distincte de Coach U13 et de KOMPO. Son code est mai
 
 KAMPEON utilise le projet Supabase `Coach U13 26/27 — PROD` uniquement comme socle technique partagé, faute de troisième projet actif dans l’offre Free.
 
-- Table réservée : `public.kp_app_state`
-- Données : état KAMPEON sérialisé (phase 1 historique, D2, tournois)
+- Tables réservées : `public.kp_shared_state` et `public.kp_sync_config`
+- Données : état KAMPEON sérialisé (phase 1 historique, D2, tournois) et empreinte du code d’accès
 - Isolation : préfixe `kp_`, aucune clé étrangère vers les tables Coach U13, RLS active
-- Accès : un utilisateur authentifié ne peut lire, créer, modifier ou supprimer que sa propre ligne
+- Accès : exclusivement via la fonction Edge `kampeon-sync` ; aucun droit client sur ces tables
 
 ## Frontières
 
@@ -21,7 +21,16 @@ KAMPEON utilise le projet Supabase `Coach U13 26/27 — PROD` uniquement comme s
 
 ## Points de contrôle avant mise en production
 
-1. Vérifier la connexion e-mail de l’utilisateur KAMPEON.
+1. Vérifier l’activation par code d’accès KAMPEON sur chaque appareil.
 2. Vérifier un aller-retour entre deux appareils.
 3. Vérifier que les données Coach U13 restent inaccessibles depuis l’interface KAMPEON.
 4. Publier et contrôler visuellement la branche avant fusion vers `main`.
+# Synchronisation sans e-mail — 6 décembre 2026
+
+KAMPEON utilise désormais un code d'accès local à chaque appareil. Le code est vérifié par la fonction Edge `kampeon-sync`; il ne donne accès qu'à l'état KAMPEON des tables préfixées `kp_`.
+
+- `public.kp_shared_state` : état commun de l'application ; RLS activée, aucun droit `anon` ou `authenticated`.
+- `public.kp_sync_config` : empreinte SHA-256 du code ; RLS activée, aucun droit client.
+- `kampeon-sync` : seul point d'accès aux deux tables ; origines autorisées limitées à GitHub Pages et RawGitHack.
+- Les tables Coach U13 et les données de KOMPO ne sont pas interrogées par cette fonction.
+
